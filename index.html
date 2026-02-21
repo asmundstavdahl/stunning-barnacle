@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Termodynamisk Graf-Simulator</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <aside class="sidebar">
+            <h1>Kjemi-Simulator</h1>
+            
+            <section class="controls">
+                <h2>Legg til atomer</h2>
+                <div class="atom-buttons">
+                    <button id="addH" class="atom-btn h-btn">H</button>
+                    <button id="addO" class="atom-btn o-btn">O</button>
+                    <button id="addC" class="atom-btn c-btn">C</button>
+                </div>
+            </section>
+            
+            <section class="controls">
+                <h2>Temperatur</h2>
+                <div class="slider-container">
+                    <input type="range" id="temperature" min="0" max="1000" value="300">
+                    <span id="tempValue">300 K</span>
+                </div>
+            </section>
+            
+            <section class="controls">
+                <h2>Statistikk</h2>
+                <div class="stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Fri energi (G):</span>
+                        <span id="freeEnergy" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Entalpi (H):</span>
+                        <span id="enthalpy" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Entropi (S):</span>
+                        <span id="entropy" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Molekyler:</span>
+                        <span id="moleculeCount" class="stat-value">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Atomer:</span>
+                        <span id="atomCount" class="stat-value">0</span>
+                    </div>
+                </div>
+            </section>
+            
+            <section class="controls">
+                <h2>Handlinger</h2>
+                <button id="resetBtn" class="action-btn">Tilbakestill</button>
+                <button id="pauseBtn" class="action-btn">Pause</button>
+            </section>
+            
+            <section class="legend">
+                <h2>Teori</h2>
+                <p class="theory-text">
+                    Systemet minimerer fri energi: G = H - T·S
+                </p>
+                <p class="theory-text">
+                    Reaksjoner skjer med sannsynlighet basert på termodynamikk.
+                </p>
+            </section>
+        </aside>
+        
+        <main class="simulation-area">
+            <canvas id="canvas"></canvas>
+            <div class="graph-container">
+                <canvas id="graphCanvas"></canvas>
+            </div>
+        </main>
+    </div>
+    
+    <script src="app.js" type="module"></script>
+</body>
+</html>
