@@ -4,81 +4,909 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Termodynamisk Graf-Simulator</title>
-    <link rel="stylesheet" href="styles.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0a0a0f;
+            color: #e0e0e0;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        #app {
+            display: flex;
+            height: 100vh;
+        }
+        
+        #canvas-container {
+            flex: 1;
+            position: relative;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+        }
+        
+        #canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        #sidebar {
+            width: 280px;
+            background: #161b22;
+            border-left: 1px solid #30363d;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        h1 {
+            font-size: 1.2rem;
+            color: #58a6ff;
+            margin-bottom: 10px;
+        }
+        
+        .panel {
+            background: #21262d;
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid #30363d;
+        }
+        
+        .panel h2 {
+            font-size: 0.85rem;
+            color: #8b949e;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .atom-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .atom-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+        
+        .atom-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .atom-btn.active {
+            box-shadow: 0 0 15px currentColor;
+        }
+        
+        .atom-btn.h { background: #fff; color: #000; }
+        .atom-btn.c { background: #333; color: #fff; }
+        .atom-btn.o { background: #f00; color: #fff; }
+        
+        .slider-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #30363d;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #58a6ff;
+            cursor: pointer;
+        }
+        
+        .stats {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.85rem;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .stat-value {
+            color: #58a6ff;
+            font-family: monospace;
+        }
+        
+        #energy-chart {
+            height: 100px;
+            background: #0d1117;
+            border-radius: 4px;
+        }
+        
+        .info {
+            font-size: 0.75rem;
+            color: #8b949e;
+            line-height: 1.5;
+        }
+        
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: #238636;
+            color: #fff;
+        }
+        
+        .btn-primary:hover {
+            background: #2ea043;
+        }
+        
+        .btn-danger {
+            background: #da3633;
+            color: #fff;
+        }
+        
+        .btn-danger:hover {
+            background: #f85149;
+        }
+    </style>
 </head>
 <body>
-    <div class="container">
-        <aside class="sidebar">
-            <h1>Kjemi-Simulator</h1>
+    <div id="app">
+        <div id="canvas-container">
+            <canvas id="canvas"></canvas>
+        </div>
+        <div id="sidebar">
+            <h1>⚗️ Kjemisk Simulator</h1>
             
-            <section class="controls">
+            <div class="panel">
                 <h2>Legg til atomer</h2>
                 <div class="atom-buttons">
-                    <button id="addH" class="atom-btn h-btn">H</button>
-                    <button id="addO" class="atom-btn o-btn">O</button>
-                    <button id="addC" class="atom-btn c-btn">C</button>
+                    <button class="atom-btn h" data-atom="H">H</button>
+                    <button class="atom-btn c" data-atom="C">C</button>
+                    <button class="atom-btn o" data-atom="O">O</button>
                 </div>
-            </section>
+            </div>
             
-            <section class="controls">
+            <div class="panel">
                 <h2>Temperatur</h2>
                 <div class="slider-container">
-                    <input type="range" id="temperature" min="0" max="1000" value="300">
-                    <span id="tempValue">300 K</span>
+                    <div class="slider-label">
+                        <span>T</span>
+                        <span id="temp-value">298 K</span>
+                    </div>
+                    <input type="range" id="temp-slider" min="100" max="5000" value="298">
                 </div>
-            </section>
+            </div>
             
-            <section class="controls">
+            <div class="panel">
                 <h2>Statistikk</h2>
                 <div class="stats">
-                    <div class="stat-item">
-                        <span class="stat-label">Fri energi (G):</span>
-                        <span id="freeEnergy" class="stat-value">0</span>
+                    <div class="stat-row">
+                        <span>Atomer:</span>
+                        <span class="stat-value" id="atom-count">0</span>
                     </div>
-                    <div class="stat-item">
-                        <span class="stat-label">Entalpi (H):</span>
-                        <span id="enthalpy" class="stat-value">0</span>
+                    <div class="stat-row">
+                        <span>Molekyler:</span>
+                        <span class="stat-value" id="molecule-count">0</span>
                     </div>
-                    <div class="stat-item">
-                        <span class="stat-label">Entropi (S):</span>
-                        <span id="entropy" class="stat-value">0</span>
+                    <div class="stat-row">
+                        <span>Fri energi (G):</span>
+                        <span class="stat-value" id="free-energy">0</span>
                     </div>
-                    <div class="stat-item">
-                        <span class="stat-label">Molekyler:</span>
-                        <span id="moleculeCount" class="stat-value">0</span>
+                    <div class="stat-row">
+                        <span>Entalpi (H):</span>
+                        <span class="stat-value" id="enthalpy">0</span>
                     </div>
-                    <div class="stat-item">
-                        <span class="stat-label">Atomer:</span>
-                        <span id="atomCount" class="stat-value">0</span>
+                    <div class="stat-row">
+                        <span>Entropi (S):</span>
+                        <span class="stat-value" id="entropy">0</span>
                     </div>
                 </div>
-            </section>
-            
-            <section class="controls">
-                <h2>Handlinger</h2>
-                <button id="resetBtn" class="action-btn">Tilbakestill</button>
-                <button id="pauseBtn" class="action-btn">Pause</button>
-            </section>
-            
-            <section class="legend">
-                <h2>Teori</h2>
-                <p class="theory-text">
-                    Systemet minimerer fri energi: G = H - T·S
-                </p>
-                <p class="theory-text">
-                    Reaksjoner skjer med sannsynlighet basert på termodynamikk.
-                </p>
-            </section>
-        </aside>
-        
-        <main class="simulation-area">
-            <canvas id="canvas"></canvas>
-            <div class="graph-container">
-                <canvas id="graphCanvas"></canvas>
             </div>
-        </main>
+            
+            <div class="panel">
+                <h2>Energigruppe</h2>
+                <canvas id="energy-chart"></canvas>
+            </div>
+            
+            <div class="panel">
+                <h2>Handlinger</h2>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" id="reset-btn">Nullstill</button>
+                    <button class="btn btn-danger" id="clear-btn">Tøm alt</button>
+                </div>
+            </div>
+            
+            <div class="info">
+                <p>• Klikk på lerretet for å legge til atomer</p>
+                <p>• Dra atomer for å påvirke systemet</p>
+                <p>• Øk temperaturen for å aktivere reaksjoner</p>
+            </div>
+        </div>
     </div>
-    
-    <script src="app.js" type="module"></script>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const energyChart = document.getElementById('energy-chart');
+        const energyCtx = energyChart.getContext('2d');
+        
+        let width = 800;
+        let height = 600;
+        
+        function resize() {
+            const container = document.getElementById('canvas-container');
+            width = container.clientWidth || 800;
+            height = container.clientHeight || 600;
+            canvas.width = width;
+            canvas.height = height;
+            energyChart.width = energyChart.parentElement.clientWidth - 30;
+            energyChart.height = 100;
+        }
+        
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                resize();
+                window.addEventListener('resize', resize);
+                initializeAtoms();
+                gameLoop();
+            }, 100);
+        });
+        
+        const ATOM_DATA = {
+            H: { mass: 1, radius: 15, valence: 1, electronegativity: 2.2, color: '#ffffff' },
+            C: { mass: 12, radius: 25, valence: 4, electronegativity: 2.55, color: '#444444' },
+            O: { mass: 16, radius: 22, valence: 2, electronegativity: 3.44, color: '#ff4444' }
+        };
+        
+        const BOND_DATA = {
+            'C-H': { r0: 40, strength: 413, angle: 'sp3' },
+            'C-C': { r0: 55, strength: 348, angle: 'sp3' },
+            'C=C': { r0: 50, strength: 614, angle: 'sp2' },
+            'O-H': { r0: 35, strength: 463, angle: 'bent' },
+            'O-O': { r0: 40, strength: 146, angle: 'none' },
+            'O=O': { r0: 35, strength: 495, angle: 'none' },
+            'H-H': { r0: 25, strength: 436, angle: 'none' },
+            'C-O': { r0: 45, strength: 360, angle: 'sp3' },
+            'C=O': { r0: 40, strength: 745, angle: 'sp2' }
+        };
+        
+        const BOND_ANGLES = {
+            'sp3': 109.5 * Math.PI / 180,
+            'sp2': 120 * Math.PI / 180,
+            'bent': 104.5 * Math.PI / 180
+        };
+        
+        let atoms = [];
+        let bonds = [];
+        let nextAtomId = 0;
+        let temperature = 298;
+        let selectedAtom = 'H';
+        let draggedAtom = null;
+        let energyHistory = [];
+        const MAX_HISTORY = 200;
+        
+        function initializeAtoms() {
+            const types = ['H', 'C', 'O'];
+            const effectiveWidth = width || 800;
+            const effectiveHeight = height || 600;
+            types.forEach(type => {
+                for (let i = 0; i < 10; i++) {
+                    const x = 100 + Math.random() * (effectiveWidth - 200);
+                    const y = 100 + Math.random() * (effectiveHeight - 200);
+                    atoms.push(new Atom(x, y, type));
+                }
+            });
+        }
+        
+        class Atom {
+            constructor(x, y, type) {
+                this.id = nextAtomId++;
+                this.x = x;
+                this.y = y;
+                this.prevX = x + (Math.random() - 0.5) * 2;
+                this.prevY = y + (Math.random() - 0.5) * 2;
+                this.type = type;
+                this.data = ATOM_DATA[type];
+                this.radius = this.data.radius;
+                this.mass = this.data.mass;
+                this.bonds = [];
+                this.energy = 0;
+                this.molecule = null;
+            }
+            
+            getFreeValence() {
+                return this.data.valence - this.bonds.length;
+            }
+            
+            isRadical() {
+                return this.getFreeValence() > 0;
+            }
+        }
+        
+        class Bond {
+            constructor(atomA, atomB, type = null) {
+                this.atomA = atomA;
+                this.atomB = atomB;
+                this.type = type || this.inferType();
+                this.data = BOND_DATA[this.type] || BOND_DATA['C-H'];
+                this.energy = this.data.strength;
+            }
+            
+            inferType() {
+                const types = [this.atomA.type, this.atomB.type].sort();
+                const key = types.join('-');
+                if (BOND_DATA[key]) return key;
+                return 'C-H';
+            }
+            
+            getLength() {
+                const dx = this.atomB.x - this.atomA.x;
+                const dy = this.atomB.y - this.atomA.y;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+            
+            getAngle() {
+                return Math.atan2(this.atomB.y - this.atomA.y, this.atomB.x - this.atomA.x);
+            }
+        }
+        
+        class SpatialHash {
+            constructor(cellSize) {
+                this.cellSize = cellSize;
+                this.grid = new Map();
+            }
+            
+            clear() {
+                this.grid.clear();
+            }
+            
+            getKey(x, y) {
+                const cx = Math.floor(x / this.cellSize);
+                const cy = Math.floor(y / this.cellSize);
+                return `${cx},${cy}`;
+            }
+            
+            insert(atom) {
+                const key = this.getKey(atom.x, atom.y);
+                if (!this.grid.has(key)) {
+                    this.grid.set(key, []);
+                }
+                this.grid.get(key).push(atom);
+            }
+            
+            getNeighbors(atom) {
+                const neighbors = [];
+                const cx = Math.floor(atom.x / this.cellSize);
+                const cy = Math.floor(atom.y / this.cellSize);
+                
+                for (let dx = -1; dx <= 1; dx++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        const key = `${cx + dx},${cy + dy}`;
+                        if (this.grid.has(key)) {
+                            neighbors.push(...this.grid.get(key));
+                        }
+                    }
+                }
+                return neighbors;
+            }
+        }
+        
+        const spatialHash = new SpatialHash(100);
+        
+        function applyForces() {
+            const dt = 0.016;
+            const vMax = 10;
+            const kB = 0.001;
+            
+            spatialHash.clear();
+            atoms.forEach(atom => spatialHash.insert(atom));
+            
+            atoms.forEach(atom => {
+                let fx = 0, fy = 0;
+                
+                const neighbors = spatialHash.getNeighbors(atom);
+                neighbors.forEach(other => {
+                    if (other === atom) return;
+                    
+                    const dx = other.x - atom.x;
+                    const dy = other.y - atom.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    
+                    const bond = findBond(atom, other);
+                    if (bond) {
+                        const dr = dist - bond.data.r0;
+                        const kSpring = 0.3;
+                        fx += kSpring * dr * nx;
+                        fy += kSpring * dr * ny;
+                    } else {
+                        const minDist = atom.radius + other.radius;
+                        if (dist < minDist * 2) {
+                            const repulsion = 200 / (dist * dist);
+                            fx -= repulsion * nx;
+                            fy -= repulsion * ny;
+                        } else if (dist < 150) {
+                            const repulsion = 20 / (dist * dist);
+                            fx -= repulsion * nx;
+                            fy -= repulsion * ny;
+                        }
+                    }
+                });
+                
+                applyAngleForces(atom, fx, fy);
+                
+                const thermal = Math.sqrt(temperature) * 0.1;
+                fx += (Math.random() - 0.5) * thermal;
+                fy += (Math.random() - 0.5) * thermal;
+                
+                if (draggedAtom === atom) {
+                    fx += (mouseX - atom.x) * 0.2;
+                    fy += (mouseY - atom.y) * 0.2;
+                }
+                
+                const vx = atom.x - atom.prevX;
+                const vy = atom.y - atom.prevY;
+                
+                atom.prevX = atom.x;
+                atom.prevY = atom.y;
+                
+                let newVx = vx + fx * dt;
+                let newVy = vy + fy * dt;
+                
+                const vMag = Math.sqrt(newVx * newVx + newVy * newVy);
+                if (vMag > vMax) {
+                    newVx = (newVx / vMag) * vMax;
+                    newVy = (newVy / vMag) * vMax;
+                }
+                
+                atom.x += newVx;
+                atom.y += newVy;
+                
+                const margin = 50;
+                if (atom.x < margin) { atom.x = margin; atom.prevX = atom.x + newVx * 0.5; }
+                if (atom.x > width - margin) { atom.x = width - margin; atom.prevX = atom.x + newVx * 0.5; }
+                if (atom.y < margin) { atom.y = margin; atom.prevY = atom.y + newVy * 0.5; }
+                if (atom.y > height - margin) { atom.y = height - margin; atom.prevY = atom.y + newVy * 0.5; }
+            });
+        }
+        
+        function applyAngleForces(atom, fx, fy) {
+            if (atom.bonds.length < 2) return;
+            
+            const bondedAtoms = atom.bonds.map(b => b.atomA === atom ? b.atomB : b.atomA);
+            const targetAngle = atom.type === 'O' ? BOND_ANGLES.bent : 
+                              atom.type === 'C' ? BOND_ANGLES.sp3 : 0;
+            
+            if (targetAngle === 0) return;
+            
+            for (let i = 0; i < bondedAtoms.length; i++) {
+                for (let j = i + 1; j < bondedAtoms.length; j++) {
+                    const a1 = bondedAtoms[i];
+                    const a2 = bondedAtoms[j];
+                    
+                    const angle1 = Math.atan2(a1.y - atom.y, a1.x - atom.x);
+                    const angle2 = Math.atan2(a2.y - atom.y, a2.x - atom.x);
+                    
+                    let angleDiff = angle2 - angle1;
+                    while (angleDiff > Math.PI) angleDiff -= 2 * Math.PI;
+                    while (angleDiff < -Math.PI) angleDiff += 2 * Math.PI;
+                    
+                    const diff = angleDiff - targetAngle;
+                    const kAngle = 0.01;
+                    
+                    fx += kAngle * diff * Math.cos(angle1);
+                    fy += kAngle * diff * Math.sin(angle1);
+                }
+            }
+        }
+        
+        function findBond(atomA, atomB) {
+            return bonds.find(b => 
+                (b.atomA === atomA && b.atomB === atomB) ||
+                (b.atomA === atomB && b.atomB === atomA)
+            );
+        }
+        
+        function checkReactions() {
+            spatialHash.clear();
+            atoms.forEach(atom => spatialHash.insert(atom));
+            
+            const checked = new Set();
+            
+            atoms.forEach(atom => {
+                const neighbors = spatialHash.getNeighbors(atom);
+                neighbors.forEach(other => {
+                    if (other === atom) return;
+                    
+                    const pairKey = [atom.id, other.id].sort().join('-');
+                    if (checked.has(pairKey)) return;
+                    checked.add(pairKey);
+                    
+                    const dx = other.x - atom.x;
+                    const dy = other.y - atom.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const minDist = atom.radius + other.radius;
+                    
+                    const existingBond = findBond(atom, other);
+                    
+                    if (existingBond && !existingBond.type.includes('=') && dist < minDist * 1.5) {
+                        tryFormBond(atom, other);
+                    } else if (!existingBond && dist < minDist * 1.5) {
+                        tryFormBond(atom, other);
+                    } else if (existingBond && dist > minDist * 3.5) {
+                        tryBreakBond(existingBond);
+                    }
+                });
+            });
+        }
+        
+        function tryFormBond(atomA, atomB) {
+            const existingBond = findBond(atomA, atomB);
+            
+            if (existingBond && !existingBond.type.includes('=')) {
+                if (atomA.getFreeValence() < 1 || atomB.getFreeValence() < 1) return;
+                
+                const singleType = [atomA.type, atomB.type].sort().join('-');
+                const doubleType = '=' + singleType;
+                if (!BOND_DATA[doubleType]) return;
+                
+                const bondType = doubleType;
+                const bondEnergy = BOND_DATA[doubleType].strength;
+                
+                existingBond.type = bondType;
+                existingBond.data = BOND_DATA[bondType];
+                existingBond.energy = bondEnergy;
+            } else if (!existingBond) {
+                if (atomA.getFreeValence() <= 0 || atomB.getFreeValence() <= 0) return;
+                
+                const bondType = [atomA.type, atomB.type].sort().join('-');
+                if (!BOND_DATA[bondType]) return;
+                
+                const dG = calculateDeltaG(atomA, atomB, true, false);
+                const kT = temperature * 0.1;
+                const activationEnergy = 30;
+                const kineticFactor = Math.exp(-activationEnergy / kT);
+                const probability = kineticFactor * (dG < 0 ? 1 : 0.1);
+                
+                if (Math.random() < probability) {
+                    const bond = new Bond(atomA, atomB, bondType);
+                    bonds.push(bond);
+                    atomA.bonds.push(bond);
+                    atomB.bonds.push(bond);
+                }
+            }
+        }
+        
+        function tryBreakBond(bond) {
+            const dG = calculateDeltaG(bond.atomA, bond.atomB, false);
+            const kT = temperature * 0.1;
+            const activationEnergy = 20;
+            
+            const kineticFactor = Math.exp(-activationEnergy / kT);
+            const thermoFactor = dG > 0 ? 1 : Math.exp(-dG / kT);
+            const probability = kineticFactor * thermoFactor;
+            
+            if (Math.random() < probability * 0.5) {
+                bond.atomA.bonds = bond.atomA.bonds.filter(b => b !== bond);
+                bond.atomB.bonds = bond.atomB.bonds.filter(b => b !== bond);
+                bonds = bonds.filter(b => b !== bond);
+            }
+        }
+        
+        function calculateDeltaG(atomA, atomB, forming, isDouble = false) {
+            let bondEnergy = 0;
+            
+            if (forming) {
+                const bondType = (isDouble ? '=' : '') + [atomA.type, atomB.type].sort().join('-');
+                bondEnergy = BOND_DATA[bondType] ? BOND_DATA[bondType].strength : 200;
+            } else {
+                const existingBond = findBond(atomA, atomB);
+                if (existingBond) {
+                    bondEnergy = existingBond.energy;
+                }
+            }
+            
+            const radicalPenalty = 300;
+            const currentRadicals = (atomA.isRadical() ? 1 : 0) + (atomB.isRadical() ? 1 : 0);
+            const valenceChange = forming ? 1 : (existingBond && existingBond.type.includes('=') ? 2 : 1);
+            const newRadicals = forming ? 
+                ((atomA.getFreeValence() - valenceChange > 0) ? 1 : 0) + ((atomB.getFreeValence() - valenceChange > 0) ? 1 : 0) :
+                (atomA.getFreeValence() + valenceChange) + (atomB.getFreeValence() + valenceChange);
+            
+            const dH = forming ? -bondEnergy - (newRadicals - currentRadicals) * radicalPenalty :
+                             bondEnergy + (newRadicals - currentRadicals) * radicalPenalty;
+            
+            const dS = forming ? -0.002 : 0.002;
+            
+            return dH - temperature * dS;
+        }
+        
+        function calculateEnthalpy() {
+            let H = 0;
+            
+            bonds.forEach(bond => {
+                H -= bond.energy;
+            });
+            
+            atoms.forEach(atom => {
+                if (atom.isRadical()) {
+                    H += 100;
+                }
+            });
+            
+            return H;
+        }
+        
+        function calculateEntropy() {
+            const molecules = findMolecules();
+            return molecules.length * 0.01;
+        }
+        
+        function findMolecules() {
+            const visited = new Set();
+            const molecules = [];
+            
+            atoms.forEach(atom => {
+                if (visited.has(atom)) return;
+                
+                const molecule = [];
+                const stack = [atom];
+                
+                while (stack.length > 0) {
+                    const current = stack.pop();
+                    if (visited.has(current)) continue;
+                    
+                    visited.add(current);
+                    molecule.push(current);
+                    
+                    current.bonds.forEach(bond => {
+                        const other = bond.atomA === current ? bond.atomB : bond.atomA;
+                        if (!visited.has(other)) {
+                            stack.push(other);
+                        }
+                    });
+                }
+                
+                if (molecule.length > 0) {
+                    molecules.push(molecule);
+                }
+            });
+            
+            return molecules;
+        }
+        
+        function draw() {
+            ctx.fillStyle = '#0d1117';
+            ctx.fillRect(0, 0, width, height);
+            
+            drawGrid();
+            
+            bonds.forEach(bond => {
+                const gradient = ctx.createLinearGradient(
+                    bond.atomA.x, bond.atomA.y,
+                    bond.atomB.x, bond.atomB.y
+                );
+                gradient.addColorStop(0, bond.atomA.data.color);
+                gradient.addColorStop(1, bond.atomB.data.color);
+                
+                const dx = bond.atomB.x - bond.atomA.x;
+                const dy = bond.atomB.y - bond.atomA.y;
+                const len = Math.sqrt(dx * dx + dy * dy);
+                const nx = -dy / len * 4;
+                const ny = dx / len * 4;
+                
+                ctx.strokeStyle = gradient;
+                
+                if (bond.type.includes('=')) {
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(bond.atomA.x + nx, bond.atomA.y + ny);
+                    ctx.lineTo(bond.atomB.x + nx, bond.atomB.y + ny);
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(bond.atomA.x - nx, bond.atomA.y - ny);
+                    ctx.lineTo(bond.atomB.x - nx, bond.atomB.y - ny);
+                    ctx.stroke();
+                } else {
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(bond.atomA.x, bond.atomA.y);
+                    ctx.lineTo(bond.atomB.x, bond.atomB.y);
+                    ctx.stroke();
+                }
+            });
+            
+            atoms.forEach(atom => {
+                const gradient = ctx.createRadialGradient(
+                    atom.x - atom.radius * 0.3, atom.y - atom.radius * 0.3, 0,
+                    atom.x, atom.y, atom.radius
+                );
+                
+                if (atom.isRadical()) {
+                    gradient.addColorStop(0, '#ffff00');
+                    gradient.addColorStop(0.5, atom.data.color);
+                    gradient.addColorStop(1, '#ff0000');
+                    
+                    ctx.shadowColor = '#ff4400';
+                    ctx.shadowBlur = 20;
+                } else {
+                    gradient.addColorStop(0, '#ffffff');
+                    gradient.addColorStop(0.3, atom.data.color);
+                    gradient.addColorStop(1, '#000000');
+                    ctx.shadowBlur = 0;
+                }
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(atom.x, atom.y, atom.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = atom.type === 'H' ? '#000' : '#fff';
+                ctx.font = `bold ${atom.radius * 0.8}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(atom.type, atom.x, atom.y);
+            });
+        }
+        
+        function drawGrid() {
+            ctx.strokeStyle = '#1a1f26';
+            ctx.lineWidth = 1;
+            
+            for (let x = 0; x < width; x += 50) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            
+            for (let y = 0; y < height; y += 50) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+        }
+        
+        function updateStats() {
+            const molecules = findMolecules();
+            const H = calculateEnthalpy();
+            const S = calculateEntropy();
+            const G = H - temperature * S;
+            
+            document.getElementById('atom-count').textContent = atoms.length;
+            document.getElementById('molecule-count').textContent = molecules.length;
+            document.getElementById('free-energy').textContent = G.toFixed(1);
+            document.getElementById('enthalpy').textContent = H.toFixed(1);
+            document.getElementById('entropy').textContent = S.toFixed(4);
+            
+            energyHistory.push(G);
+            if (energyHistory.length > MAX_HISTORY) {
+                energyHistory.shift();
+            }
+            
+            drawEnergyChart();
+        }
+        
+        function drawEnergyChart() {
+            energyCtx.fillStyle = '#0d1117';
+            energyCtx.fillRect(0, 0, energyChart.width, energyChart.height);
+            
+            if (energyHistory.length < 2) return;
+            
+            const minE = Math.min(...energyHistory);
+            const maxE = Math.max(...energyHistory);
+            const range = maxE - minE || 1;
+            
+            energyCtx.strokeStyle = '#58a6ff';
+            energyCtx.lineWidth = 2;
+            energyCtx.beginPath();
+            
+            energyHistory.forEach((e, i) => {
+                const x = (i / (MAX_HISTORY - 1)) * energyChart.width;
+                const y = energyChart.height - ((e - minE) / range) * (energyChart.height - 20) - 10;
+                
+                if (i === 0) energyCtx.moveTo(x, y);
+                else energyCtx.lineTo(x, y);
+            });
+            
+            energyCtx.stroke();
+        }
+        
+        let mouseX = 0, mouseY = 0;
+        let frameCount = 0;
+        
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            draggedAtom = null;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            draggedAtom = null;
+        });
+        
+        document.querySelectorAll('.atom-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.atom-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                selectedAtom = btn.dataset.atom;
+            });
+        });
+        
+        document.querySelector('.atom-btn.h').classList.add('active');
+        
+        const tempSlider = document.getElementById('temp-slider');
+        tempSlider.addEventListener('input', () => {
+            temperature = parseInt(tempSlider.value);
+            document.getElementById('temp-value').textContent = temperature + ' K';
+        });
+        
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            atoms.forEach(atom => {
+                atom.prevX = atom.x + (Math.random() - 0.5) * 2;
+                atom.prevY = atom.y + (Math.random() - 0.5) * 2;
+            });
+        });
+        
+        document.getElementById('clear-btn').addEventListener('click', () => {
+            atoms = [];
+            bonds = [];
+            energyHistory = [];
+        });
+        
+        function gameLoop() {
+            applyForces();
+            
+            frameCount++;
+            if (frameCount % 3 === 0) {
+                checkReactions();
+            }
+            
+            draw();
+            updateStats();
+            requestAnimationFrame(gameLoop);
+        }
+    </script>
 </body>
 </html>
