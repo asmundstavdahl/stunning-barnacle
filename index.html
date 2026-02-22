@@ -1,1239 +1,231 @@
 <!DOCTYPE html>
 <html lang="no">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Termodynamisk Graf-Simulator</title>
-<style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Termodynamisk Graf-Simulator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-  body {
-    background: #080810;
-    color: #c8d0e0;
-    font-family: 'Courier New', monospace;
-    display: flex;
-    height: 100vh;
-    overflow: hidden;
-  }
+    body {
+      background: #0d1117;
+      color: #c9d1d9;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
 
-  #sidebar {
-    width: 240px;
-    min-width: 240px;
-    background: #0e0e1a;
-    border-right: 1px solid #1e2040;
-    display: flex;
-    flex-direction: column;
-    padding: 12px;
-    gap: 14px;
-    overflow-y: auto;
-  }
+    header {
+      padding: 6px 12px;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
 
-  #sidebar h1 {
-    font-size: 13px;
-    color: #7090ff;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    border-bottom: 1px solid #1e2040;
-    padding-bottom: 8px;
-  }
+    header h1 {
+      font-size: 14px;
+      color: #58a6ff;
+      white-space: nowrap;
+    }
 
-  .section-title {
-    font-size: 10px;
-    color: #556080;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    margin-bottom: 6px;
-  }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
 
-  .section { display: flex; flex-direction: column; gap: 6px; }
+    button {
+      padding: 4px 12px;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+      background: #21262d;
+      color: #c9d1d9;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #2d333b; border-color: #58a6ff; }
+    button.active { background: #1f4a8a; border-color: #58a6ff; color: #fff; }
 
-  .atom-buttons {
-    display: flex;
-    gap: 6px;
-  }
+    #btn-H { border-color: #aaaaaa; }
+    #btn-H.active { background: #3a3a3a; border-color: #fff; }
+    #btn-O { border-color: #cc4444; }
+    #btn-O.active { background: #5a1a1a; border-color: #ff4444; }
+    #btn-C { border-color: #666; }
+    #btn-C.active { background: #222; border-color: #888; }
+    #btn-reset { border-color: #555; color: #888; }
 
-  .atom-btn {
-    flex: 1;
-    padding: 8px 4px;
-    border: 1px solid #2a2a50;
-    background: #12122a;
-    color: #c8d0e0;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: bold;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
-    text-align: center;
-  }
-  .atom-btn:hover { background: #1e1e40; }
-  .atom-btn.active { border-color: #5080ff; background: #1a1a50; }
+    label { color: #8b949e; font-size: 12px; }
 
-  .atom-btn[data-type="H"] { color: #e8e8ff; border-color: #555580; }
-  .atom-btn[data-type="O"] { color: #ff5533; border-color: #552010; }
-  .atom-btn[data-type="C"] { color: #88aa88; border-color: #224422; }
+    input[type=range] {
+      width: 220px;
+      accent-color: #58a6ff;
+      cursor: pointer;
+    }
 
-  .atom-btn[data-type="H"].active { border-color: #aaaaff; background: #1a1a40; }
-  .atom-btn[data-type="O"].active { border-color: #ff5533; background: #301510; }
-  .atom-btn[data-type="C"].active { border-color: #88cc88; background: #102010; }
+    #temp-display {
+      min-width: 30px;
+      color: #58a6ff;
+      font-weight: bold;
+    }
 
-  .count-btn {
-    width: 100%;
-    padding: 6px;
-    border: 1px solid #2a2a50;
-    background: #12122a;
-    color: #9090c0;
-    font-family: inherit;
-    font-size: 11px;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background 0.15s;
-    text-align: center;
-  }
-  .count-btn:hover { background: #1a1a3a; color: #c8d0e0; }
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
 
-  #temp-slider {
-    width: 100%;
-    -webkit-appearance: none;
-    appearance: none;
-    height: 6px;
-    border-radius: 3px;
-    outline: none;
-    background: linear-gradient(to right, #1a3080, #8010a0, #ff3000);
-    cursor: pointer;
-  }
-  #temp-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 16px; height: 16px;
-    border-radius: 50%;
-    background: #ff8040;
-    border: 2px solid #ff4000;
-    cursor: pointer;
-  }
+    .sim-wrap {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      overflow: hidden;
+    }
 
-  #temp-display {
-    font-size: 20px;
-    color: #ff8040;
-    text-align: center;
-    font-weight: bold;
-  }
+    #sim-canvas {
+      display: block;
+      width: 100%;
+      max-width: 600px;
+      cursor: crosshair;
+      background: #0d1117;
+      border-right: 1px solid #30363d;
+    }
 
-  .stats-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
-  }
-  .stat-box {
-    background: #0a0a18;
-    border: 1px solid #1a1a38;
-    border-radius: 3px;
-    padding: 5px 7px;
-  }
-  .stat-label { font-size: 9px; color: #445070; text-transform: uppercase; }
-  .stat-value { font-size: 14px; color: #40e0d0; font-weight: bold; }
+    .sidebar {
+      width: 180px;
+      min-width: 180px;
+      background: #161b22;
+      border-left: 1px solid #30363d;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      gap: 8px;
+      overflow: hidden;
+    }
 
-  .action-btn {
-    width: 100%;
-    padding: 7px;
-    border: 1px solid #2a3a5a;
-    background: #0e1428;
-    color: #8090b0;
-    font-family: inherit;
-    font-size: 11px;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background 0.15s;
-  }
-  .action-btn:hover { background: #1a2040; color: #c8d0e0; }
+    .sidebar h2 {
+      font-size: 11px;
+      color: #8b949e;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
 
-  .info-box {
-    background: #080814;
-    border: 1px solid #1a1a30;
-    border-radius: 4px;
-    padding: 8px;
-    font-size: 10px;
-    color: #445060;
-    line-height: 1.5;
-  }
-  .info-box strong { color: #5570a0; }
+    #chart-G, #chart-N {
+      width: 100%;
+      height: 80px;
+      border: 1px solid #30363d;
+      border-radius: 4px;
+    }
 
-  #main {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
+    #stats {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      color: #8b949e;
+    }
+    #stats span { display: block; }
 
-  #sim-canvas {
-    flex: 1;
-    display: block;
-    cursor: crosshair;
-    background: #040408;
-  }
+    .hint {
+      font-size: 10px;
+      color: #484f58;
+      margin-top: auto;
+      line-height: 1.5;
+    }
 
-  #graph-canvas {
-    height: 120px;
-    display: block;
-    background: #060610;
-    border-top: 1px solid #1a1a30;
-  }
-</style>
+    .separator { border: none; border-top: 1px solid #30363d; }
+  </style>
 </head>
 <body>
 
-<div id="sidebar">
-  <h1>Kjemi-Simulator</h1>
+<header>
+  <h1>Termodynamisk Graf-Simulator</h1>
+  <div class="controls">
+    <span style="color:#8b949e">Legg til:</span>
+    <button id="btn-H">H (hydrogen)</button>
+    <button id="btn-O">O (oksygen)</button>
+    <button id="btn-C">C (karbon)</button>
+    <hr class="separator" style="height:18px;border-left:1px solid #30363d;border-top:none;margin:0 4px;">
+    <label for="temp-slider">T =</label>
+    <input type="range" id="temp-slider" min="5" max="1000" step="5" value="75" />
+    <span id="temp-display">75 K</span>
+    <hr class="separator" style="height:18px;border-left:1px solid #30363d;border-top:none;margin:0 4px;">
+    <button id="btn-reset">Nullstill</button>
+  </div>
+</header>
 
-  <div class="section">
-    <div class="section-title">Legg til atomer</div>
-    <div class="atom-buttons">
-      <button class="atom-btn active" data-type="H" title="Hydrogen: valens 1">H</button>
-      <button class="atom-btn" data-type="O" title="Oksygen: valens 2">O</button>
-      <button class="atom-btn" data-type="C" title="Karbon: valens 4">C</button>
+<div class="main">
+  <div class="sim-wrap">
+    <canvas id="sim-canvas"></canvas>
+  </div>
+
+  <div class="sidebar">
+    <h2>Fri energi G</h2>
+    <canvas id="chart-G"></canvas>
+    <h2>Antall molekyler</h2>
+    <canvas id="chart-N"></canvas>
+    <hr class="separator">
+    <div id="stats"></div>
+    <div class="hint">
+      1. Velg atomtype<br>
+      2. Klikk i simulatoren<br>
+      3. Dra atomer rundt<br>
+      4. Juster temperaturen
     </div>
-    <button class="count-btn" id="add-5">+ 5 av valgt</button>
-    <button class="count-btn" id="add-mix">+ 10 H + 5 O + 3 C</button>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Temperatur</div>
-    <input type="range" id="temp-slider" min="10" max="3000" value="300" step="10">
-    <div id="temp-display">300 K</div>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Statistikk</div>
-    <div class="stats-grid">
-      <div class="stat-box">
-        <div class="stat-label">Atomer</div>
-        <div class="stat-value" id="stat-atoms">0</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">Bindinger</div>
-        <div class="stat-value" id="stat-bonds">0</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">Molekyler</div>
-        <div class="stat-value" id="stat-mols">0</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-label">G (kJ/mol)</div>
-        <div class="stat-value" id="stat-g">0</div>
-      </div>
-    </div>
-    <div class="stats-grid">
-      <div class="stat-box" style="grid-column: span 2;">
-        <div class="stat-label">Radikaler</div>
-        <div class="stat-value" id="stat-radicals" style="color: #ff6030;">0</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="section">
-    <div class="section-title">Kontroller</div>
-    <button class="action-btn" id="btn-pause">Pause</button>
-    <button class="action-btn" id="btn-reset">Nullstill hastigheter</button>
-    <button class="action-btn" id="btn-clear">Tøm alt</button>
-  </div>
-
-  <div class="info-box">
-    <strong>G = H − T·S</strong><br>
-    Systemet minimerer fri energi.<br>
-    Lav T → stabile bindinger.<br>
-    Høy T → entropi dominerer.<br><br>
-    <strong>Klikk</strong> canvas for å legge til atomer.<br>
-    <strong>Dra</strong> atomer for å røre i systemet.
   </div>
 </div>
 
-<div id="main">
-  <canvas id="sim-canvas"></canvas>
-  <canvas id="graph-canvas"></canvas>
-</div>
-
-<script>
-'use strict';
-
-// ─── KONSTANTER ───────────────────────────────────────────────────────────────
-
-const kB = 8.617e-5; // eV/K (Boltzmann-konstant)
-
-// Bindingsenergier i eV (negative = eksotermisk/stabile)
-// Nøkler er alfabetisk sortert (C<H<O) — matcher bondKey()-funksjonen.
-// Ea er skalert ned ~10x fra ekte kjemi for å gi bindinger ved 300–3000 K.
-const BOND_PROPS = {
-  // Enkeltbindinger
-  'H-H': { r0: 28, Ebind: -4.5,  Ea: 0.30 },
-  'H-O': { r0: 22, Ebind: -4.8,  Ea: 0.25 },
-  'O-O': { r0: 26, Ebind: -1.4,  Ea: 0.18 },
-  'C-H': { r0: 24, Ebind: -4.3,  Ea: 0.28 },
-  'C-C': { r0: 28, Ebind: -3.6,  Ea: 0.35 },
-  'C-O': { r0: 26, Ebind: -3.7,  Ea: 0.30 },
-  // Dobbeltbindinger
-  'O=O': { r0: 21, Ebind: -5.1,  Ea: 0.45 },
-  'C=O': { r0: 22, Ebind: -7.4,  Ea: 0.40 },
-  'C=C': { r0: 23, Ebind: -6.3,  Ea: 0.40 },
-};
-
-const ATOM_PROPS = {
-  H: { mass: 1.0,  radius: 8,  valence: 1, color: '#d0d8ff', glowColor: '#ffffff' },
-  O: { mass: 16.0, radius: 12, valence: 2, color: '#ff4422', glowColor: '#ff8844' },
-  C: { mass: 12.0, radius: 11, valence: 4, color: '#44aa44', glowColor: '#88ff88' },
-};
-
-const PHYSICS = {
-  dt: 0.18,
-  maxVel: 6.0,
-  kRepulsion: 280,
-  kSpring: 0.12,
-  kAngle: 0.06,
-  thermalScale: 0.018,
-  collisionRadius: 32,
-  freePenalty: 1.2,   // eV per ledig valens
-};
-
-// Bindingsvinkel-mål (grader)
-const ANGLE_TARGETS = {
-  C: { sp3: 109.5, sp2: 120.0 },
-  O: 104.5,
-};
-
-function bondKey(typeA, typeB) {
-  const a = typeA < typeB ? typeA : typeB;
-  const b = typeA < typeB ? typeB : typeA;
-  return `${a}-${b}`;
-}
-
-function doubleBondKey(typeA, typeB) {
-  const a = typeA < typeB ? typeA : typeB;
-  const b = typeA < typeB ? typeB : typeA;
-  return `${a}=${b}`;
-}
-
-function getBondProps(typeA, typeB, isDouble) {
-  if (isDouble) {
-    const dk = doubleBondKey(typeA, typeB);
-    return BOND_PROPS[dk] || null;
-  }
-  return BOND_PROPS[bondKey(typeA, typeB)] || null;
-}
-
-// ─── VECTOR ───────────────────────────────────────────────────────────────────
-
-class Vec2 {
-  constructor(x = 0, y = 0) { this.x = x; this.y = y; }
-  add(v) { return new Vec2(this.x + v.x, this.y + v.y); }
-  sub(v) { return new Vec2(this.x - v.x, this.y - v.y); }
-  scale(s) { return new Vec2(this.x * s, this.y * s); }
-  len() { return Math.sqrt(this.x * this.x + this.y * this.y); }
-  norm() { const l = this.len(); return l > 1e-9 ? this.scale(1 / l) : new Vec2(); }
-  dot(v) { return this.x * v.x + this.y * v.y; }
-  clone() { return new Vec2(this.x, this.y); }
-  iadd(v) { this.x += v.x; this.y += v.y; return this; }
-}
-
-// ─── ATOM ─────────────────────────────────────────────────────────────────────
-
-let _atomId = 0;
-class Atom {
-  constructor(x, y, type) {
-    this.id = _atomId++;
-    this.type = type;
-    const p = ATOM_PROPS[type];
-    this.mass = p.mass;
-    this.radius = p.radius;
-    this.pos = new Vec2(x, y);
-    this.vel = new Vec2((Math.random() - 0.5) * 1.5, (Math.random() - 0.5) * 1.5);
-    this.force = new Vec2();
-    this.bonds = [];  // Bond[]
-  }
-  get valence() { return ATOM_PROPS[this.type].valence; }
-  get usedValence() {
-    let v = 0;
-    for (const b of this.bonds) v += b.isDouble ? 2 : 1;
-    return v;
-  }
-  get freeValence() { return this.valence - this.usedValence; }
-  get isRadical() { return this.freeValence > 0; }
-}
-
-// ─── BOND ─────────────────────────────────────────────────────────────────────
-
-let _bondId = 0;
-class Bond {
-  constructor(a, b, isDouble = false) {
-    this.id = _bondId++;
-    this.a = a;
-    this.b = b;
-    this.isDouble = isDouble;
-    this._updateProps();
-  }
-  _updateProps() {
-    const props = getBondProps(this.a.type, this.b.type, this.isDouble);
-    this.r0 = props ? props.r0 : 28;
-    this.Ebind = props ? props.Ebind : -2.0;
-    this.Ea = props ? props.Ea : 2.0;
-  }
-  other(atom) { return atom === this.a ? this.b : this.a; }
-}
-
-// ─── SPATIAL HASH ─────────────────────────────────────────────────────────────
-
-class SpatialHash {
-  constructor(cellSize) {
-    this.cellSize = cellSize;
-    this.cells = new Map();
-  }
-  _key(cx, cy) { return (cx * 73856093) ^ (cy * 19349663); }
-  clear() { this.cells.clear(); }
-  insert(atom) {
-    const cx = Math.floor(atom.pos.x / this.cellSize);
-    const cy = Math.floor(atom.pos.y / this.cellSize);
-    const k = this._key(cx, cy);
-    if (!this.cells.has(k)) this.cells.set(k, []);
-    this.cells.get(k).push(atom);
-  }
-  nearby(atom) {
-    const cx = Math.floor(atom.pos.x / this.cellSize);
-    const cy = Math.floor(atom.pos.y / this.cellSize);
-    const result = [];
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const k = this._key(cx + dx, cy + dy);
-        const cell = this.cells.get(k);
-        if (cell) for (const a of cell) if (a !== atom) result.push(a);
-      }
-    }
-    return result;
-  }
-}
-
-// ─── SIMULASJON ───────────────────────────────────────────────────────────────
-
-class Simulation {
-  constructor(width, height) {
-    this.width = width;
-    this.height = height;
-    this.atoms = [];
-    this.bonds = [];
-    this.temperature = 300;
-    this.spatialHash = new SpatialHash(PHYSICS.collisionRadius);
-    this.frame = 0;
-
-    // Historikk for plot
-    this.gHistory = [];
-    this.molHistory = [];
-    this.historyMax = 400;
-  }
-
-  addAtom(x, y, type) {
-    const a = new Atom(x, y, type);
-    this.atoms.push(a);
-    return a;
-  }
-
-  removeAtom(atom) {
-    // Fjern alle bindinger til dette atomet
-    for (const bond of [...atom.bonds]) {
-      this._removeBond(bond);
-    }
-    this.atoms = this.atoms.filter(a => a !== atom);
-  }
-
-  _addBond(a, b, isDouble = false) {
-    const bond = new Bond(a, b, isDouble);
-    this.bonds.push(bond);
-    a.bonds.push(bond);
-    b.bonds.push(bond);
-    return bond;
-  }
-
-  _removeBond(bond) {
-    this.bonds = this.bonds.filter(b => b !== bond);
-    bond.a.bonds = bond.a.bonds.filter(b => b !== bond);
-    bond.b.bonds = bond.b.bonds.filter(b => b !== bond);
-  }
-
-  _areBound(a, b) {
-    return a.bonds.some(bond => bond.other(a) === b);
-  }
-
-  // Beregn total fri energi G = H - T*S
-  computeEnergy() {
-    let H = 0;
-    for (const bond of this.bonds) H += bond.Ebind * (bond.isDouble ? 2 : 1);
-    for (const atom of this.atoms) H += atom.freeValence * PHYSICS.freePenalty;
-    const nMolecules = this.countMolecules();
-    const S = kB * nMolecules;
-    const G = H - this.temperature * S;
-    return { H, S, G, nMolecules };
-  }
-
-  // DFS for å telle uavhengige molekyler
-  countMolecules() {
-    const visited = new Set();
-    let count = 0;
-    for (const atom of this.atoms) {
-      if (!visited.has(atom.id)) {
-        count++;
-        const stack = [atom];
-        while (stack.length) {
-          const cur = stack.pop();
-          if (visited.has(cur.id)) continue;
-          visited.add(cur.id);
-          for (const bond of cur.bonds) {
-            const neighbor = bond.other(cur);
-            if (!visited.has(neighbor.id)) stack.push(neighbor);
-          }
-        }
-      }
-    }
-    return count;
-  }
-
-  // Beregn ΔG ved å danne en binding mellom a og b
-  _deltaGForm(a, b, isDouble = false) {
-    const props = getBondProps(a.type, b.type, isDouble);
-    if (!props) return Infinity;
-    const bondCount = isDouble ? 2 : 1;
-    // Entalpiendring: ny bindingsenergi + reduksjon i radikal-straff
-    const dH = props.Ebind * bondCount
-               - Math.min(bondCount, a.freeValence) * PHYSICS.freePenalty
-               - Math.min(bondCount, b.freeValence) * PHYSICS.freePenalty;
-    // Entropi: sjekk om molekylene slår seg sammen (reduserer antall)
-    const inSameMol = this._inSameMolecule(a, b);
-    const dS = inSameMol ? 0 : -kB; // ett færre molekyl
-    return dH - this.temperature * dS;
-  }
-
-  // Beregn ΔG ved å bryte en binding
-  _deltaGBreak(bond) {
-    const bondCount = bond.isDouble ? 2 : 1;
-    const dH = -bond.Ebind * bondCount
-               + Math.min(bondCount, bond.a.freeValence + bondCount) * PHYSICS.freePenalty
-               + Math.min(bondCount, bond.b.freeValence + bondCount) * PHYSICS.freePenalty;
-    const willSplit = !this._connectedWithoutBond(bond.a, bond.b, bond);
-    const dS = willSplit ? kB : 0;
-    return dH - this.temperature * dS;
-  }
-
-  // Metropolis-sannsynlighet
-  _metropolis(dG, Ea) {
-    const kT = kB * this.temperature;
-    if (kT < 1e-10) return 0;
-    const kinetic = Math.exp(-Ea / kT);
-    const thermodynamic = dG <= 0 ? 1.0 : Math.exp(-dG / kT);
-    return kinetic * thermodynamic;
-  }
-
-  _inSameMolecule(a, b) {
-    // BFS fra a, ser om vi når b
-    const visited = new Set();
-    const queue = [a];
-    while (queue.length) {
-      const cur = queue.shift();
-      if (cur === b) return true;
-      if (visited.has(cur.id)) continue;
-      visited.add(cur.id);
-      for (const bond of cur.bonds) queue.push(bond.other(cur));
-    }
-    return false;
-  }
-
-  _connectedWithoutBond(a, b, excludeBond) {
-    const visited = new Set();
-    const queue = [a];
-    while (queue.length) {
-      const cur = queue.shift();
-      if (cur === b) return true;
-      if (visited.has(cur.id)) continue;
-      visited.add(cur.id);
-      for (const bond of cur.bonds) {
-        if (bond === excludeBond) continue;
-        queue.push(bond.other(cur));
-      }
-    }
-    return false;
-  }
-
-  // ─── Reaksjonsmekanikk (Metropolis) ────────────────────────────────────────
-
-  _tryReact(a, b) {
-    const dist = a.pos.sub(b.pos).len();
-    if (dist > PHYSICS.collisionRadius) return;
-
-    const existingBond = a.bonds.find(bd => bd.other(a) === b);
-
-    if (!existingBond) {
-      // ── Ingen binding ennå ──────────────────────────────────────────────
-      if (a.freeValence <= 0 || b.freeValence <= 0) return;
-
-      // Foretrekk dobbeltbinding hvis begge har freeValence≥2 og den støttes
-      const canDouble = a.freeValence >= 2 && b.freeValence >= 2
-                     && getBondProps(a.type, b.type, true) !== null;
-
-      if (canDouble) {
-        const dGsingle = this._deltaGForm(a, b, false);
-        const dGdouble = this._deltaGForm(a, b, true);
-        const useDouble = dGdouble < dGsingle;
-        const dG    = useDouble ? dGdouble : dGsingle;
-        const props = getBondProps(a.type, b.type, useDouble);
-        const p     = this._metropolis(dG, props.Ea);
-        if (Math.random() < p * 0.15) {
-          this._addBond(a, b, useDouble);
-        }
-      } else {
-        const props = getBondProps(a.type, b.type, false);
-        if (!props) return;
-        const dG = this._deltaGForm(a, b, false);
-        const p  = this._metropolis(dG, props.Ea);
-        if (Math.random() < p * 0.15) {
-          this._addBond(a, b, false);
-        }
-      }
-
-    } else if (!existingBond.isDouble) {
-      // ── Enkeltbinding finnes ─────────────────────────────────────────────
-
-      // A) Oppgrader til dobbelt
-      if (a.freeValence >= 1 && b.freeValence >= 1) {
-        const doubleProps = getBondProps(a.type, b.type, true);
-        if (doubleProps) {
-          const dG = this._deltaGUpgrade(existingBond);
-          const p  = this._metropolis(dG, doubleProps.Ea);
-          if (Math.random() < p * 0.10) {
-            existingBond.isDouble = true;
-            existingBond._updateProps();
-            return;
-          }
-        }
-      }
-
-      // B) Bryt bindingen
-      if (Math.random() > 0.3) return;
-      const dG = this._deltaGBreak(existingBond);
-      const p  = this._metropolis(dG, existingBond.Ea);
-      if (Math.random() < p * 0.08) {
-        this._removeBond(existingBond);
-      }
-
-    } else {
-      // ── Dobbeltbinding finnes ────────────────────────────────────────────
-      if (Math.random() > 0.2) return;
-
-      // A) Nedgrader til enkelt
-      const singleProps = getBondProps(a.type, b.type, false);
-      if (singleProps) {
-        const dG = this._deltaGDowngrade(existingBond);
-        const p  = this._metropolis(dG, singleProps.Ea);
-        if (Math.random() < p * 0.06) {
-          existingBond.isDouble = false;
-          existingBond._updateProps();
-          return;
-        }
-      }
-
-      // B) Bryt hele bindingen
-      const dG = this._deltaGBreak(existingBond);
-      const p  = this._metropolis(dG, existingBond.Ea);
-      if (Math.random() < p * 0.04) {
-        this._removeBond(existingBond);
-      }
-    }
-  }
-
-  _deltaGUpgrade(bond) {
-    const doubleProps = getBondProps(bond.a.type, bond.b.type, true);
-    const singleProps = getBondProps(bond.a.type, bond.b.type, false);
-    if (!doubleProps) return Infinity;
-    const dH = doubleProps.Ebind - singleProps.Ebind
-             - Math.min(1, bond.a.freeValence) * PHYSICS.freePenalty
-             - Math.min(1, bond.b.freeValence) * PHYSICS.freePenalty;
-    return dH;
-  }
-
-  _deltaGDowngrade(bond) {
-    const singleProps = getBondProps(bond.a.type, bond.b.type, false);
-    const doubleProps = getBondProps(bond.a.type, bond.b.type, true);
-    if (!singleProps) return Infinity;
-    const dH = singleProps.Ebind - doubleProps.Ebind
-             + PHYSICS.freePenalty
-             + PHYSICS.freePenalty;
-    return dH;
-  }
-
-  // ─── Kreftberegning ────────────────────────────────────────────────────────
-
-  _computeForces() {
-    const { kRepulsion, kSpring, kAngle, thermalScale } = PHYSICS;
-    const T = this.temperature;
-    const W = this.width, H = this.height;
-
-    // Nullstill krefter
-    for (const a of this.atoms) { a.force.x = 0; a.force.y = 0; }
-
-    // 1. Frastøtingskraft + bindingskraft via spatial hash
-    this.spatialHash.clear();
-    for (const a of this.atoms) this.spatialHash.insert(a);
-
-    const processed = new Set();
-    for (const a of this.atoms) {
-      const neighbors = this.spatialHash.nearby(a);
-      for (const b of neighbors) {
-        const pairKey = a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`;
-        if (processed.has(pairKey)) continue;
-        processed.add(pairKey);
-
-        const dx = b.pos.x - a.pos.x;
-        const dy = b.pos.y - a.pos.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 1) continue;
-
-        const nx = dx / dist;
-        const ny = dy / dist;
-
-        // Frastøting (soft-core)
-        const minDist = a.radius + b.radius;
-        if (dist < minDist * 2.5) {
-          const repF = kRepulsion / (dist * dist);
-          a.force.x -= repF * nx;
-          a.force.y -= repF * ny;
-          b.force.x += repF * nx;
-          b.force.y += repF * ny;
-        }
-      }
-    }
-
-    // 2. Fjærkraft langs bindinger
-    for (const bond of this.bonds) {
-      const a = bond.a, b = bond.b;
-      const dx = b.pos.x - a.pos.x;
-      const dy = b.pos.y - a.pos.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 1) continue;
-      const nx = dx / dist;
-      const ny = dy / dist;
-      const stretch = dist - bond.r0;
-      const springF = kSpring * stretch;
-      a.force.x += springF * nx;
-      a.force.y += springF * ny;
-      b.force.x -= springF * nx;
-      b.force.y -= springF * ny;
-    }
-
-    // 3. Vinkelkraft
-    for (const atom of this.atoms) {
-      const bonds = atom.bonds;
-      if (bonds.length < 2) continue;
-      let targetAngleDeg;
-      if (atom.type === 'C') {
-        targetAngleDeg = bonds.length <= 3 ? ANGLE_TARGETS.C.sp2 : ANGLE_TARGETS.C.sp3;
-      } else if (atom.type === 'O') {
-        targetAngleDeg = ANGLE_TARGETS.O;
-      } else {
-        continue;
-      }
-      const targetAngle = targetAngleDeg * Math.PI / 180;
-
-      // Sjekk alle par av bindinger til dette atomet
-      for (let i = 0; i < bonds.length; i++) {
-        for (let j = i + 1; j < bonds.length; j++) {
-          const B = atom;
-          const A = bonds[i].other(B);
-          const C = bonds[j].other(B);
-
-          const ba = new Vec2(A.pos.x - B.pos.x, A.pos.y - B.pos.y);
-          const bc = new Vec2(C.pos.x - B.pos.x, C.pos.y - B.pos.y);
-          const lenBA = Math.sqrt(ba.x * ba.x + ba.y * ba.y);
-          const lenBC = Math.sqrt(bc.x * bc.x + bc.y * bc.y);
-          if (lenBA < 1 || lenBC < 1) continue;
-
-          const cosTheta = (ba.x * bc.x + ba.y * bc.y) / (lenBA * lenBC);
-          const clampedCos = Math.max(-1, Math.min(1, cosTheta));
-          const theta = Math.acos(clampedCos);
-          const dTheta = theta - targetAngle;
-
-          if (Math.abs(dTheta) < 1e-4) continue;
-
-          const sinTheta = Math.sin(theta);
-          if (Math.abs(sinTheta) < 1e-6) continue;
-
-          const fMag = kAngle * dTheta;
-
-          // Gradient av theta mht. posisjonene
-          const dA_x = (bc.x / (lenBA * lenBC) - cosTheta * ba.x / (lenBA * lenBA)) / sinTheta;
-          const dA_y = (bc.y / (lenBA * lenBC) - cosTheta * ba.y / (lenBA * lenBA)) / sinTheta;
-          const dC_x = (ba.x / (lenBA * lenBC) - cosTheta * bc.x / (lenBC * lenBC)) / sinTheta;
-          const dC_y = (ba.y / (lenBA * lenBC) - cosTheta * bc.y / (lenBC * lenBC)) / sinTheta;
-
-          A.force.x -= fMag * dA_x;
-          A.force.y -= fMag * dA_y;
-          C.force.x -= fMag * dC_x;
-          C.force.y -= fMag * dC_y;
-          B.force.x += fMag * (dA_x + dC_x);
-          B.force.y += fMag * (dA_y + dC_y);
-        }
-      }
-    }
-
-    // 4. Termisk kraft (Brownsk bevegelse)
-    const thermalF = thermalScale * Math.sqrt(T);
-    for (const a of this.atoms) {
-      a.force.x += (Math.random() - 0.5) * 2 * thermalF;
-      a.force.y += (Math.random() - 0.5) * 2 * thermalF;
-    }
-  }
-
-  // ─── Verlet-integrasjon ─────────────────────────────────────────────────────
-
-  _integrate() {
-    const { dt, maxVel } = PHYSICS;
-    const W = this.width, H = this.height;
-
-    for (const a of this.atoms) {
-      // F = ma  →  a = F/m
-      const ax = a.force.x / a.mass;
-      const ay = a.force.y / a.mass;
-
-      // Euler-Cromer (enkelt, stabilt)
-      a.vel.x += ax * dt;
-      a.vel.y += ay * dt;
-
-      // Cap hastighet
-      const speed = Math.sqrt(a.vel.x * a.vel.x + a.vel.y * a.vel.y);
-      if (speed > maxVel) {
-        a.vel.x = (a.vel.x / speed) * maxVel;
-        a.vel.y = (a.vel.y / speed) * maxVel;
-      }
-
-      a.pos.x += a.vel.x * dt;
-      a.pos.y += a.vel.y * dt;
-
-      // Reflekter ved vegger
-      const r = a.radius;
-      if (a.pos.x < r) { a.pos.x = r; a.vel.x = Math.abs(a.vel.x) * 0.7; }
-      if (a.pos.x > W - r) { a.pos.x = W - r; a.vel.x = -Math.abs(a.vel.x) * 0.7; }
-      if (a.pos.y < r) { a.pos.y = r; a.vel.y = Math.abs(a.vel.y) * 0.7; }
-      if (a.pos.y > H - r) { a.pos.y = H - r; a.vel.y = -Math.abs(a.vel.y) * 0.7; }
-    }
-  }
-
-  // ─── Hoved-steg ─────────────────────────────────────────────────────────────
-
-  step() {
-    this.frame++;
-    this._computeForces();
-    this._integrate();
-
-    // Reaksjonssjekk hvert 2. bilde
-    if (this.frame % 2 === 0) {
-      this.spatialHash.clear();
-      for (const a of this.atoms) this.spatialHash.insert(a);
-
-      // Sjekk tilfeldige nabopar
-      const shuffled = [...this.atoms].sort(() => Math.random() - 0.5);
-      for (const a of shuffled) {
-        const neighbors = this.spatialHash.nearby(a);
-        for (const b of neighbors) {
-          if (a.id >= b.id) continue;
-          this._tryReact(a, b);
-        }
-      }
-    }
-
-    // Oppdater historikk hvert 10. bilde
-    if (this.frame % 10 === 0) {
-      const { G, nMolecules } = this.computeEnergy();
-      this.gHistory.push(G);
-      this.molHistory.push(nMolecules);
-      if (this.gHistory.length > this.historyMax) {
-        this.gHistory.shift();
-        this.molHistory.shift();
-      }
-    }
-  }
-}
-
-// ─── RENDERER ─────────────────────────────────────────────────────────────────
-
-class Renderer {
-  constructor(simCanvas, graphCanvas, sim) {
-    this.simCanvas = simCanvas;
-    this.graphCanvas = graphCanvas;
-    this.sim = sim;
-    this.simCtx = simCanvas.getContext('2d');
-    this.graphCtx = graphCanvas.getContext('2d');
-  }
-
-  drawSim() {
-    const ctx = this.simCtx;
-    const { width: W, height: H } = this.sim;
-    ctx.clearRect(0, 0, W, H);
-
-    // Mørk bakgrunn med svak vignett
-    ctx.fillStyle = '#040408';
-    ctx.fillRect(0, 0, W, H);
-
-    // Tegn bindinger
-    for (const bond of this.sim.bonds) {
-      const ax = bond.a.pos.x, ay = bond.a.pos.y;
-      const bx = bond.b.pos.x, by = bond.b.pos.y;
-
-      if (bond.isDouble) {
-        // Dobbeltbinding: to parallelle linjer
-        const dx = bx - ax, dy = by - ay;
-        const len = Math.sqrt(dx * dx + dy * dy);
-        const px = -dy / len * 2.5, py = dx / len * 2.5;
-
-        ctx.beginPath();
-        ctx.moveTo(ax + px, ay + py);
-        ctx.lineTo(bx + px, by + py);
-        ctx.moveTo(ax - px, ay - py);
-        ctx.lineTo(bx - px, by - py);
-        ctx.strokeStyle = '#6688bb';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(bx, by);
-        const grad = ctx.createLinearGradient(ax, ay, bx, by);
-        grad.addColorStop(0, ATOM_PROPS[bond.a.type].color + 'aa');
-        grad.addColorStop(1, ATOM_PROPS[bond.b.type].color + 'aa');
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-      }
-    }
-
-    // Tegn atomer
-    for (const atom of this.sim.atoms) {
-      const x = atom.pos.x, y = atom.pos.y, r = atom.radius;
-      const props = ATOM_PROPS[atom.type];
-      const isRadical = atom.isRadical;
-
-      // Glow for radikaler
-      if (isRadical) {
-        const glowIntensity = atom.freeValence / atom.valence;
-        const glowR = r * (1.8 + glowIntensity * 1.2);
-        const grd = ctx.createRadialGradient(x, y, r * 0.5, x, y, glowR);
-        grd.addColorStop(0, props.glowColor + '88');
-        grd.addColorStop(1, props.glowColor + '00');
-        ctx.beginPath();
-        ctx.arc(x, y, glowR, 0, Math.PI * 2);
-        ctx.fillStyle = grd;
-        ctx.fill();
-      }
-
-      // Atom-sirkel
-      const atomGrd = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-      atomGrd.addColorStop(0, props.color + 'ff');
-      atomGrd.addColorStop(1, props.color + '88');
-
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = atomGrd;
-      ctx.fill();
-
-      // Kant
-      ctx.strokeStyle = isRadical ? props.glowColor + 'cc' : props.color + '66';
-      ctx.lineWidth = isRadical ? 1.5 : 1;
-      ctx.stroke();
-
-      // Bokstavlabel
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `bold ${Math.round(r * 0.9)}px monospace`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(atom.type, x, y + 0.5);
-    }
-  }
-
-  drawGraph() {
-    const ctx = this.graphCtx;
-    const W = this.graphCanvas.width;
-    const H = this.graphCanvas.height;
-    const gH = Math.floor(H * 0.55);
-    const mH = H - gH;
-
-    ctx.clearRect(0, 0, W, H);
-
-    // Bakgrunn
-    ctx.fillStyle = '#060610';
-    ctx.fillRect(0, 0, W, H);
-
-    // Separator
-    ctx.strokeStyle = '#1a1a30';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, gH);
-    ctx.lineTo(W, gH);
-    ctx.stroke();
-
-    const drawHistory = (history, yOffset, height, color, label, unit) => {
-      if (history.length < 2) return;
-      const min = Math.min(...history);
-      const max = Math.max(...history);
-      const range = max - min || 1;
-      const pad = 6;
-
-      ctx.beginPath();
-      for (let i = 0; i < history.length; i++) {
-        const x = pad + (i / (history.length - 1)) * (W - pad * 2);
-        const y = yOffset + pad + (1 - (history[i] - min) / range) * (height - pad * 2);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      // Aktuell verdi
-      const last = history[history.length - 1];
-      ctx.fillStyle = color + 'aa';
-      ctx.font = '9px monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(`${label}: ${last.toFixed(2)} ${unit}`, 8, yOffset + 3);
-    };
-
-    drawHistory(this.sim.gHistory, 0, gH, '#40e0d0', 'G', 'eV');
-    drawHistory(this.sim.molHistory, gH, mH, '#a060ff', 'N_mol', '');
-  }
-}
-
-// ─── APP ──────────────────────────────────────────────────────────────────────
-
-const simCanvas = document.getElementById('sim-canvas');
-const graphCanvas = document.getElementById('graph-canvas');
-const tempSlider = document.getElementById('temp-slider');
-const tempDisplay = document.getElementById('temp-display');
-const statAtoms = document.getElementById('stat-atoms');
-const statBonds = document.getElementById('stat-bonds');
-const statMols = document.getElementById('stat-mols');
-const statG = document.getElementById('stat-g');
-const statRadicals = document.getElementById('stat-radicals');
-
-let selectedType = 'H';
-let paused = false;
-let sim, renderer;
-let dragAtom = null;
-let lastMousePos = { x: 0, y: 0 };
-
-function resize() {
-  const main = document.getElementById('main');
-  const sidebar = document.getElementById('sidebar');
-  const gCanvas = document.getElementById('graph-canvas');
-  const W = main.clientWidth;
-  const H = main.clientHeight;
-  const gH = 120;
-  const sH = H - gH;
-
-  simCanvas.width = W;
-  simCanvas.height = sH;
-  graphCanvas.width = W;
-  graphCanvas.height = gH;
-
-  if (sim) {
-    sim.width = W;
-    sim.height = sH;
-  }
-}
-
-function initSim() {
-  resize();
-  sim = new Simulation(simCanvas.width, simCanvas.height);
-  renderer = new Renderer(simCanvas, graphCanvas, sim);
-  sim.temperature = parseInt(tempSlider.value);
-
-  // Start med noen atomer
-  addMix();
-}
-
-function addMix() {
-  const W = sim.width, H = sim.height;
-  const margin = 40;
-  for (let i = 0; i < 10; i++) addRandom('H');
-  for (let i = 0; i < 5; i++) addRandom('O');
-  for (let i = 0; i < 3; i++) addRandom('C');
-}
-
-function addRandom(type) {
-  const margin = 40;
-  const x = margin + Math.random() * (sim.width - margin * 2);
-  const y = margin + Math.random() * (sim.height - margin * 2);
-  sim.addAtom(x, y, type);
-}
-
-function updateStats() {
-  statAtoms.textContent = sim.atoms.length;
-  statBonds.textContent = sim.bonds.length;
-  const { G, nMolecules } = sim.computeEnergy();
-  statMols.textContent = nMolecules;
-  statG.textContent = G.toFixed(2);
-  const radicals = sim.atoms.filter(a => a.isRadical).length;
-  statRadicals.textContent = radicals;
-}
-
-// ─── Animasjonsloop ──────────────────────────────────────────────────────────
-
-let lastStatUpdate = 0;
-function loop(ts) {
-  requestAnimationFrame(loop);
-  if (!paused) {
-    // Kjør flere steg per bilde for raskere simulasjon
-    const stepsPerFrame = sim.atoms.length < 50 ? 3 : 2;
-    for (let i = 0; i < stepsPerFrame; i++) sim.step();
-  }
-  renderer.drawSim();
-  renderer.drawGraph();
-
-  // Oppdater statistikk hvert ~200ms
-  if (ts - lastStatUpdate > 200) {
-    updateStats();
-    lastStatUpdate = ts;
-  }
-}
-
-// ─── Event-lyttere ───────────────────────────────────────────────────────────
-
-document.querySelectorAll('.atom-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.atom-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    selectedType = btn.dataset.type;
-  });
-});
-
-tempSlider.addEventListener('input', () => {
-  sim.temperature = parseInt(tempSlider.value);
-  tempDisplay.textContent = `${tempSlider.value} K`;
-});
-
-document.getElementById('btn-pause').addEventListener('click', function() {
-  paused = !paused;
-  this.textContent = paused ? 'Fortsett' : 'Pause';
-});
-
-document.getElementById('btn-reset').addEventListener('click', () => {
-  for (const a of sim.atoms) {
-    const speed = 0.5 + Math.random() * 0.5;
-    const angle = Math.random() * Math.PI * 2;
-    a.vel.x = Math.cos(angle) * speed;
-    a.vel.y = Math.sin(angle) * speed;
-  }
-});
-
-document.getElementById('btn-clear').addEventListener('click', () => {
-  sim.atoms = [];
-  sim.bonds = [];
-  sim.gHistory = [];
-  sim.molHistory = [];
-  _atomId = 0;
-  _bondId = 0;
-});
-
-document.getElementById('add-5').addEventListener('click', () => {
-  for (let i = 0; i < 5; i++) addRandom(selectedType);
-});
-
-document.getElementById('add-mix').addEventListener('click', addMix);
-
-// Klikk på canvas: legg til atom (om ikke drag)
-simCanvas.addEventListener('mousedown', (e) => {
-  const rect = simCanvas.getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const y = e.clientY - rect.top;
-
-  // Sjekk om vi klikker på et eksisterende atom
-  const hit = sim.atoms.find(a => {
-    const dx = a.pos.x - x, dy = a.pos.y - y;
-    return Math.sqrt(dx * dx + dy * dy) <= a.radius + 4;
-  });
-
-  if (hit) {
-    dragAtom = hit;
-    hit.vel.x = 0;
-    hit.vel.y = 0;
-  }
-  lastMousePos = { x, y };
-});
-
-simCanvas.addEventListener('mousemove', (e) => {
-  if (!dragAtom) return;
-  const rect = simCanvas.getBoundingClientRect();
-  const x = e.clientX - rect.left;
-  const y = e.clientY - rect.top;
-
-  dragAtom.vel.x = (x - lastMousePos.x) * 2;
-  dragAtom.vel.y = (y - lastMousePos.y) * 2;
-  dragAtom.pos.x = x;
-  dragAtom.pos.y = y;
-  lastMousePos = { x, y };
-});
-
-simCanvas.addEventListener('mouseup', (e) => {
-  if (!dragAtom) {
-    // Var ikke drag — legg til atom
+<script type="module">
+  import { UI } from './src/ui.js';
+
+  // Tilpass canvas-størrelse til tilgjengelig plass
+  const simCanvas = document.getElementById('sim-canvas');
+  const chartG    = document.getElementById('chart-G');
+  const chartN    = document.getElementById('chart-N');
+
+  function resize() {
     const rect = simCanvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    // Sjekk at vi ikke klikket på et atom
-    const hit = sim.atoms.find(a => {
-      const dx = a.pos.x - x, dy = a.pos.y - y;
-      return Math.sqrt(dx * dx + dy * dy) <= a.radius + 4;
-    });
-    if (!hit) sim.addAtom(x, y, selectedType);
+    simCanvas.width  = Math.floor(rect.width);
+    simCanvas.height = Math.floor(rect.height);
+    chartG.width  = Math.floor(chartG.getBoundingClientRect().width);
+    chartG.height = 80;
+    chartN.width  = Math.floor(chartN.getBoundingClientRect().width);
+    chartN.height = 80;
   }
-  dragAtom = null;
-});
 
-simCanvas.addEventListener('mouseleave', () => { dragAtom = null; });
-
-// Touch-støtte
-simCanvas.addEventListener('touchstart', (e) => {
-  e.preventDefault();
-  const rect = simCanvas.getBoundingClientRect();
-  const t = e.touches[0];
-  const x = t.clientX - rect.left;
-  const y = t.clientY - rect.top;
-  const hit = sim.atoms.find(a => {
-    const dx = a.pos.x - x, dy = a.pos.y - y;
-    return Math.sqrt(dx * dx + dy * dy) <= a.radius + 8;
-  });
-  if (hit) { dragAtom = hit; hit.vel.x = 0; hit.vel.y = 0; }
-  else sim.addAtom(x, y, selectedType);
-  lastMousePos = { x, y };
-}, { passive: false });
-
-simCanvas.addEventListener('touchmove', (e) => {
-  e.preventDefault();
-  if (!dragAtom) return;
-  const rect = simCanvas.getBoundingClientRect();
-  const t = e.touches[0];
-  const x = t.clientX - rect.left;
-  const y = t.clientY - rect.top;
-  dragAtom.vel.x = (x - lastMousePos.x) * 2;
-  dragAtom.vel.y = (y - lastMousePos.y) * 2;
-  dragAtom.pos.x = x;
-  dragAtom.pos.y = y;
-  lastMousePos = { x, y };
-}, { passive: false });
-
-simCanvas.addEventListener('touchend', () => { dragAtom = null; });
-
-window.addEventListener('resize', () => {
   resize();
-  if (renderer) {
-    renderer.drawSim();
-    renderer.drawGraph();
-  }
-});
+  window.addEventListener('resize', resize);
 
-// ─── Start ───────────────────────────────────────────────────────────────────
+  const ui = new UI({
+    simCanvas,
+    chartG,
+    chartN,
+    tempSlider:  document.getElementById('temp-slider'),
+    tempDisplay: document.getElementById('temp-display'),
+    btnH:        document.getElementById('btn-H'),
+    btnO:        document.getElementById('btn-O'),
+    btnC:        document.getElementById('btn-C'),
+    btnReset:    document.getElementById('btn-reset'),
+    statsEl:     document.getElementById('stats'),
+  });
 
-initSim();
-requestAnimationFrame(loop);
+  // Start med et lite eksempel: 4×H + 2×O (potensielt 2 H₂O)
+  // 75 K / 50 = 1.5 internt
+  ui.sim.T = 75 / 50;
+  for (let i = 0; i < 6; i++) ui.sim.addAtom('H');
+  for (let i = 0; i < 3; i++) ui.sim.addAtom('O');
+
+  ui.start();
 </script>
 </body>
 </html>

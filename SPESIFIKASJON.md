@@ -31,7 +31,7 @@ For å unngå O(N²) parvis sjekk implementeres et uniformt grid:
 ## 3. Datastruktur
 
 ### 3.1 Atom (Node)
-* **Fysisk:** `pos(x, y)`, `vel(dx, dy)`, `mass`, `radius`.
+* **Fysisk:** `pos(x, y)`, `vel(dx, dy)`, `mass`, `radius`, `T_local` (utledet, se under).
 * **Kjemisk:**
     * `type`: {H, O, C}
     * `valens`: H=1, O=2, C=4
@@ -61,13 +61,19 @@ $$S = k \cdot N_{molekyler}$$
 ## 5. Reaksjonsmekanikk (Metropolis-loop)
 Per tidssteg sjekkes potensielle endringer ved kollisjon:
 
-1.  **Deteksjon:** To atomer kommer innenfor kollisjonsradius (utnytt spatial hash-grid fra seksjon 2.2).
-2.  **Simulering:** Beregn hypotetisk $\Delta G$ ved å danne/bryte bindinger mellom dem.
-3.  **Sannsynlighetsfilter** med detaljert balanse:
+1.  **Deteksjon:** To atomer A og B kommer innenfor kollisjonsradius (utnytt spatial hash-grid fra seksjon 2.2).
+2.  **Lokal temperatur:** Beregn den effektive kinetiske temperaturen for kollisjonsparret:
+$$T_{lokal} = \frac{m_A v_A^2 + m_B v_B^2}{2k}$$
+Dette er ikke en termodynamisk temperatur, men et mål på hvor mye kinetisk energi de to atomene bringer inn i kollisjonen.
+3.  **Effektiv temperatur:** Metropolis-kriteriet bruker:
+$$T_{eff} = \max(T_{global},\ T_{lokal})$$
+$T_{global}$ settes av slideren og driver Brownsk bevegelse og $G$-beregningen globalt. $T_{lokal}$ lar et atom som nettopp ble akselerert (f.eks. av en eksotermen reaksjon) reagere videre – en naturlig kjedereaksjonseffekt.
+4.  **Simulering:** Beregn hypotetisk $\Delta G$ ved å danne/bryte bindinger mellom dem.
+5.  **Sannsynlighetsfilter** med detaljert balanse:
 
-$$P = e^{-E_a / kT} \cdot \min\!\left(1,\ e^{-\Delta G / kT}\right)$$
+$$P = e^{-E_a / kT_{eff}} \cdot \min\!\left(1,\ e^{-\Delta G / kT_{eff}}\right)$$
 
-* Det første leddet styrer kinetikken (aktiveringsbarrieren senker raten ved lav $T$).
+* Det første leddet styrer kinetikken (aktiveringsbarrieren senker raten ved lav $T_{eff}$).
 * Det andre leddet styrer termodynamikken (spontane reaksjoner med $\Delta G < 0$ går alltid om barrieren er overskredet; endoterme reaksjoner $\Delta G > 0$ skjer med Boltzmann-vektet sannsynlighet).
 * Denne formuleringen sikrer detaljert balanse slik at systemet konvergerer mot korrekt termodynamisk likevekt.
 
@@ -77,13 +83,14 @@ $$P = e^{-E_a / kT} \cdot \min\!\left(1,\ e^{-\Delta G / kT}\right)$$
     * Justere temperatur ($T$) via en slider.
     * "Røre" i systemet (dra i noder).
 * **Visuelle signaler:**
-    * **Glow:** Atomer med høy energi (radikaler) gløder rødt/gult.
+    * **Glow:** Atomer med høy energi (radikaler) gløder rødt/gult. Atomer med høy $T_{lokal}$ kan i tillegg indikeres med en varmere fargetone – dette gjør kjedereaksjoner synlige.
     * **Bevegelse:** Høyere $T$ gir mer synlig "vibrasjon" i grafen.
     * **Grafer:** Sanntidsplotting av $G_{total}$ og $N_{molekyler}$.
 
 ## 7. Tekniske suksesskriterier
 * **Termisk aktivering:** $H_2 + O_2$ reagerer ikke ved lav $T$, men danner vann spontant ved høy $T$.
 * **Termisk dissosiasjon:** Ved ekstremt høy $T$ brytes vannmolekylene opp til frie atomer igjen (entropi vinner over entalpi).
+* **Kjedereaksjon:** En eksotermen reaksjon akselererer naboatomer nok til at $T_{lokal}$ overskrider $E_a$, slik at reaksjonen kan spre seg uten at global $T$ er høy.
 * **Korrekt geometri:** H₂O vises med ~104.5° vinkel; CH₄ vises tetraederisk – ikke som en flat stjerneform.
 * **Skalerbarhet:** Simulasjonen holder akseptabel frame rate ved minst 100 samtidige atomer takket være spatial hashing.
 * **Likevektskonvergens:** Systemet stabiliserer seg i lav-energi-konfigurasjoner uten eksplisitte if-setninger for spesifikke molekyler, og viser ikke uforklarlig drift over tid (korrekt detaljert balanse).
