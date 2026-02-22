@@ -8,12 +8,15 @@ export const kB = 8.617e-5; // eV/K
 // dannes ved temperaturer som er håndterlige i simulasjonen (300–3000 K).
 // Relative størrelsesforhold (O-H sterkere enn H-H osv.) er bevart.
 export const BOND_PROPS = {
+  // Enkeltbindinger
   'H-H': { r0: 28, Ebind: -4.5,  Ea: 0.30 },
   'H-O': { r0: 22, Ebind: -4.8,  Ea: 0.25 },
   'O-O': { r0: 26, Ebind: -1.4,  Ea: 0.18 },
   'C-H': { r0: 24, Ebind: -4.3,  Ea: 0.28 },
   'C-C': { r0: 28, Ebind: -3.6,  Ea: 0.35 },
   'C-O': { r0: 26, Ebind: -3.7,  Ea: 0.30 },
+  // Dobbeltbindinger
+  'O=O': { r0: 21, Ebind: -5.1,  Ea: 0.45 },  // O₂: sterkere enn enkelt O-O
   'C=O': { r0: 22, Ebind: -7.4,  Ea: 0.40 },
   'C=C': { r0: 23, Ebind: -6.3,  Ea: 0.40 },
 };
@@ -48,13 +51,19 @@ export function bondKey(typeA, typeB) {
   return `${a}-${b}`;
 }
 
+// Slå opp nøkkel for dobbeltbinding (bruker = i stedet for -)
+export function doubleBondKey(typeA, typeB) {
+  const a = typeA < typeB ? typeA : typeB;
+  const b = typeA < typeB ? typeB : typeA;
+  return `${a}=${b}`;
+}
+
 export function getBondProps(typeA, typeB, isDouble) {
-  const key = isDouble
-    ? ((typeA === 'C' && typeB === 'C') ? 'C=C'
-     : (typeA === 'C' && typeB === 'O') || (typeA === 'O' && typeB === 'C') ? 'C=O'
-     : bondKey(typeA, typeB))
-    : bondKey(typeA, typeB);
-  return BOND_PROPS[key] || BOND_PROPS[bondKey(typeA, typeB)];
+  if (isDouble) {
+    const dk = doubleBondKey(typeA, typeB);
+    return BOND_PROPS[dk] || null;  // null hvis dobbeltbinding ikke støttes
+  }
+  return BOND_PROPS[bondKey(typeA, typeB)] || null;
 }
 
 // ─── Vec2 ────────────────────────────────────────────────────────────────────
@@ -235,9 +244,10 @@ export class Simulation {
 
   _deltaGBreak(bond) {
     const bondCount = bond.isDouble ? 2 : 1;
+    // Etter brudd frigjøres bondCount valenser på hvert atom → øker radikal-straff
     const dH = -bond.Ebind * bondCount
-             + Math.min(bondCount, ATOM_PROPS[bond.a.type].valence - bond.a.usedValence + bondCount) * PHYSICS.freePenalty
-             + Math.min(bondCount, ATOM_PROPS[bond.b.type].valence - bond.b.usedValence + bondCount) * PHYSICS.freePenalty;
+             + Math.min(bondCount, bond.a.freeValence + bondCount) * PHYSICS.freePenalty
+             + Math.min(bondCount, bond.b.freeValence + bondCount) * PHYSICS.freePenalty;
     const willSplit = !this._connectedWithoutBond(bond.a, bond.b, bond);
     const dS = willSplit ? kB : 0;
     return dH - this.temperature * dS;
@@ -284,29 +294,110 @@ export class Simulation {
     const dist = a.pos.sub(b.pos).len();
     if (dist > PHYSICS.collisionRadius) return;
 
-    const alreadyBound = this._areBound(a, b);
+    const existingBond = a.bonds.find(bd => bd.other(a) === b);
 
-    if (!alreadyBound) {
-      if (a.freeValence > 0 && b.freeValence > 0) {
-        const dG   = this._deltaGForm(a, b, false);
+    if (!existingBond) {
+      // ── Ingen binding ennå ──────────────────────────────────────────────
+      if (a.freeValence <= 0 || b.freeValence <= 0) return;
+
+      // Velg bindingsorden: foretrekk dobbelt hvis begge har freeValence≥2
+      // og dobbeltbinding finnes for dette par
+      const canDouble = a.freeValence >= 2 && b.freeValence >= 2
+                     && getBondProps(a.type, b.type, true) !== null;
+
+      if (canDouble) {
+        // Sammenlign ΔG for enkelt vs dobbelt — velg beste
+        const dGsingle = this._deltaGForm(a, b, false);
+        const dGdouble = this._deltaGForm(a, b, true);
+        const useDouble = dGdouble < dGsingle;
+        const dG   = useDouble ? dGdouble : dGsingle;
+        const props = getBondProps(a.type, b.type, useDouble);
+        const p    = this._metropolis(dG, props.Ea);
+        if (Math.random() < p * 0.15) {
+          this._addBond(a, b, useDouble);
+        }
+      } else {
         const props = getBondProps(a.type, b.type, false);
-        if (props) {
-          const p = this._metropolis(dG, props.Ea);
-          if (Math.random() < p * 0.15) {
-            this._addBond(a, b, false);
+        if (!props) return;
+        const dG = this._deltaGForm(a, b, false);
+        const p  = this._metropolis(dG, props.Ea);
+        if (Math.random() < p * 0.15) {
+          this._addBond(a, b, false);
+        }
+      }
+
+    } else if (!existingBond.isDouble) {
+      // ── Enkeltbinding finnes — to muligheter ────────────────────────────
+
+      // A) Oppgrader til dobbeltbinding hvis begge har freeValence≥1
+      if (a.freeValence >= 1 && b.freeValence >= 1) {
+        const doubleProps = getBondProps(a.type, b.type, true);
+        if (doubleProps) {
+          const dG = this._deltaGUpgrade(existingBond);
+          const p  = this._metropolis(dG, doubleProps.Ea);
+          if (Math.random() < p * 0.10) {
+            existingBond.isDouble = true;
+            existingBond._updateProps();
+            return;
           }
         }
       }
-    } else {
+
+      // B) Bryt bindingen
       if (Math.random() > 0.3) return;
-      const bond = a.bonds.find(bd => bd.other(a) === b);
-      if (!bond) return;
-      const dG = this._deltaGBreak(bond);
-      const p  = this._metropolis(dG, bond.Ea);
+      const dG = this._deltaGBreak(existingBond);
+      const p  = this._metropolis(dG, existingBond.Ea);
       if (Math.random() < p * 0.08) {
-        this._removeBond(bond);
+        this._removeBond(existingBond);
+      }
+
+    } else {
+      // ── Dobbeltbinding finnes — kan brytes (til enkelt eller ingen) ─────
+      if (Math.random() > 0.2) return;
+
+      // A) Nedgrader til enkeltbinding
+      const singleProps = getBondProps(a.type, b.type, false);
+      if (singleProps) {
+        const dG = this._deltaGDowngrade(existingBond);
+        const p  = this._metropolis(dG, singleProps.Ea);
+        if (Math.random() < p * 0.06) {
+          existingBond.isDouble = false;
+          existingBond._updateProps();
+          return;
+        }
+      }
+
+      // B) Bryt hele dobbeltbindingen
+      const dG = this._deltaGBreak(existingBond);
+      const p  = this._metropolis(dG, existingBond.Ea);
+      if (Math.random() < p * 0.04) {
+        this._removeBond(existingBond);
       }
     }
+  }
+
+  // ΔG for å oppgradere enkeltbinding til dobbelt (netto fra enkel→dobbel)
+  _deltaGUpgrade(bond) {
+    const doubleProps = getBondProps(bond.a.type, bond.b.type, true);
+    const singleProps = getBondProps(bond.a.type, bond.b.type, false);
+    if (!doubleProps) return Infinity;
+    // Ekstra bindingsenergi: dobbelt Ebind − 2×enkelt Ebind (den ekstra bindingen)
+    // + frigjøring av én radikal-straff på hvert atom
+    const dH = doubleProps.Ebind - singleProps.Ebind
+             - Math.min(1, bond.a.freeValence) * PHYSICS.freePenalty
+             - Math.min(1, bond.b.freeValence) * PHYSICS.freePenalty;
+    return dH; // ingen entropi-endring (molekyl-antall uendret)
+  }
+
+  // ΔG for å nedgradere dobbeltbinding til enkelt
+  _deltaGDowngrade(bond) {
+    const singleProps = getBondProps(bond.a.type, bond.b.type, false);
+    const doubleProps = getBondProps(bond.a.type, bond.b.type, true);
+    if (!singleProps) return Infinity;
+    const dH = singleProps.Ebind - doubleProps.Ebind
+             + PHYSICS.freePenalty  // a.freeValence vil øke med 1
+             + PHYSICS.freePenalty; // b.freeValence vil øke med 1
+    return dH;
   }
 
   _computeForces() {
